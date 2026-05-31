@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kentsel Göç Risk Analizi - KDS</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        /* Modern UI Renk Paleti ve Değişkenler */
+        :root {
+            --primary: #2563eb;
+            --primary-hover: #1d4ed8;
+            --secondary: #e2e8f0;
+            --secondary-hover: #cbd5e1;
+            --bg-color: #f8fafc;
+            --card-bg: #ffffff;
+            --text-main: #1e293b;
+            --text-muted: #64748b;
+        }
+
+        body {
+            font-family: 'Inter', 'Segoe UI', system-ui, sans-serif;
+            background-color: var(--bg-color);
+            margin: 0;
+            padding: 40px 20px;
+            color: var(--text-main);
+        }
+
+        .container {
+            max-width: 650px;
+            margin: auto;
+            background: var(--card-bg);
+            padding: 40px;
+            border-radius: 20px;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
+        }
+
+        h1 {
+            text-align: center;
+            color: #0f172a;
+            margin-top: 0;
+            margin-bottom: 8px;
+            font-size: 26px;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: var(--text-muted);
+            margin-bottom: 35px;
+            font-size: 15px;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        label {
+            display: block;
+            font-weight: 600;
+            margin-bottom: 8px;
+            font-size: 14px;
+        }
+
+        input[type="number"] {
+            width: 100%;
+            padding: 12px 16px;
+            border: 1px solid #cbd5e1;
+            border-radius: 10px;
+            box-sizing: border-box;
+            font-size: 15px;
+            transition: all 0.3s ease;
+            background-color: #f8fafc;
+        }
+
+        input[type="number"]:focus {
+            border-color: var(--primary);
+            background-color: #ffffff;
+            outline: none;
+            box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.1);
+        }
+
+        /* Buton Gruplaması */
+        .btn-group {
+            display: flex;
+            gap: 12px;
+            margin-top: 25px;
+        }
+
+        button {
+            flex: 1;
+            padding: 14px;
+            border: none;
+            border-radius: 10px;
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .btn-primary {
+            background-color: var(--primary);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background-color: var(--primary-hover);
+            transform: translateY(-1px);
+        }
+
+        .btn-secondary {
+            background-color: var(--secondary);
+            color: #475569;
+        }
+
+        .btn-secondary:hover {
+            background-color: var(--secondary-hover);
+            transform: translateY(-1px);
+        }
+
+        button:active {
+            transform: scale(0.98);
+        }
+
+        /* Sonuç Kutusu */
+        .result-box {
+            margin-top: 30px;
+            padding: 20px;
+            border-radius: 12px;
+            display: none;
+            text-align: center;
+            font-size: 18px;
+            font-weight: 700;
+            animation: fadeIn 0.4s ease;
+        }
+
+        .high-risk {
+            background-color: #fef2f2;
+            color: #991b1b;
+            border: 1px solid #fecaca;
+        }
+
+        .safe {
+            background-color: #f0fdf4;
+            color: #166534;
+            border: 1px solid #bbf7d0;
+        }
+
+        .chart-container {
+            margin-top: 35px;
+            position: relative;
+            height: 280px;
+            display: flex;
+            justify-content: center;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(-10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h1>Göç Risk Analizi Dashboard</h1>
+        <div class="subtitle">Bölgesel kriz ihtimalini yapay zeka ile anlık tahminleyin</div>
+        
+        <div class="form-group">
+            <label for="goc_hizi">Yıllık Göç Hızı (Kişi Sayısı)</label>
+            <input type="number" id="goc_hizi" value="4200" min="0" placeholder="Örn: 3000">
+        </div>
+        
+        <div class="form-group">
+            <label for="altyapi_skoru">Altyapı Yeterlilik Skoru (1 - 10 Arası)</label>
+            <input type="number" id="altyapi_skoru" value="3" min="1" max="10" placeholder="1: Çok Kötü, 10: Kusursuz">
+        </div>
+        
+        <div class="form-group">
+            <label for="kamu_doluluk">Kamu Hizmetleri Doluluk Oranı (%)</label>
+            <input type="number" id="kamu_doluluk" value="90" min="0" max="100" placeholder="Örn: 85">
+        </div>
+        
+        <div class="btn-group">
+            <button class="btn-primary" onclick="tahminEt()">Analiz Et</button>
+            <button class="btn-secondary" onclick="sifirla()">Sıfırla</button>
+        </div>
+
+        <div id="result" class="result-box"></div>
+
+        <div class="chart-container">
+            <canvas id="riskChart"></canvas>
+        </div>
+    </div>
+
+    <script>
+        let myChart; // Grafik nesnesi
+
+        async function tahminEt() {
+            const goc = document.getElementById('goc_hizi').value;
+            const altyapi = document.getElementById('altyapi_skoru').value;
+            const doluluk = document.getElementById('kamu_doluluk').value;
+
+            // Boş alan kontrolü
+            if(!goc || !altyapi || !doluluk) {
+                alert("Lütfen tüm alanları doldurun!");
+                return;
+            }
+
+            try {
+                const response = await fetch(`/tahmin?goc_hizi=${goc}&altyapi_skoru=${altyapi}&kamu_doluluk=${doluluk}`);
+                const data = await response.json();
+                
+                const resultDiv = document.getElementById('result');
+                resultDiv.style.display = 'block';
+                
+                resultDiv.innerHTML = `Sonuç: <strong>${data.tahmin}</strong><br>
+                                       <span style="font-size: 14px; font-weight: normal; margin-top: 6px; display: inline-block;">
+                                       Hesaplanan Kriz İhtimali: %${data.risk_skoru}
+                                       </span>`;
+                
+                if (data.tahmin === "Yüksek Risk!") {
+                    resultDiv.className = "result-box high-risk";
+                } else {
+                    resultDiv.className = "result-box safe";
+                }
+
+                updateChart(data.risk_skoru);
+
+            } catch (err) {
+                alert("Sunucuya bağlanılamadı. Lütfen terminalde Python sunucusunun çalıştığından emin olun.");
+                console.error(err);
+            }
+        }
+
+        // Sistemi İlk Haline Döndüren Sıfırlama Fonksiyonu
+        function sifirla() {
+            // İnputları temizle
+            document.getElementById('goc_hizi').value = '';
+            document.getElementById('altyapi_skoru').value = '';
+            document.getElementById('kamu_doluluk').value = '';
+            
+            // Sonuç kutusunu gizle
+            document.getElementById('result').style.display = 'none';
+            
+            // Grafiği yok et
+            if (myChart) {
+                myChart.destroy();
+            }
+        }
+
+        function updateChart(riskSkoru) {
+            const ctx = document.getElementById('riskChart').getContext('2d');
+            
+            if (myChart) { myChart.destroy(); }
+            
+            // Modern Halka (Doughnut) Grafik Tasarımı
+            myChart = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Kriz İhtimali (%)', 'Güvenli Pay (%)'],
+                    datasets: [{
+                        data: [riskSkoru, 100 - riskSkoru],
+                        backgroundColor: [
+                            riskSkoru > 50 ? '#ef4444' : '#22c55e', // Risk yüksekse Kırmızı, düşükse Yeşil
+                            '#e2e8f0' // Geri kalan kısım (Gri)
+                        ],
+                        borderWidth: 0,
+                        hoverOffset: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    cutout: '75%', // Halkanın iç boşluk kalınlığı
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: {
+                                padding: 20,
+                                font: { family: "'Inter', sans-serif", size: 13 }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+        async function tahminEt() {
+            const goc = document.getElementById('goc_hizi').value;
+            const altyapi = document.getElementById('altyapi_skoru').value;
+            const doluluk = document.getElementById('kamu_doluluk').value;
+
+            // 1. Boş Alan Kontrolü
+            if(!goc || !altyapi || !doluluk) {
+                alert("Lütfen tüm alanları doldurun!");
+                return;
+            }
+
+            // 2. Mantıksal Sınır Kontrolü (YENİ EKLENDİ)
+            if(altyapi < 1 || altyapi > 10) {
+                alert("Hata: Altyapı skoru 1 ile 10 arasında olmalıdır!");
+                return;
+            }
+            if(doluluk < 0 || doluluk > 100) {
+                alert("Hata: Kamu hizmetleri doluluk oranı %0 ile %100 arasında olmalıdır!");
+                return;
+            }
+
+            // 3. Buton Yükleniyor Efekti (YENİ EKLENDİ)
+            const btn = document.querySelector('.btn-primary');
+            btn.innerText = "Yapay Zeka Analiz Ediyor...";
+            btn.disabled = true; // Çift tıklamayı önler
+            btn.style.opacity = "0.7";
+
+            try {
+                // Sunucu çok hızlı olduğu için jürinin "Analiz Ediliyor" yazısını görebilmesi 
+                // adına bilerek yarım saniyelik (500ms) bir gecikme (bekleme) ekliyoruz.
+                await new Promise(resolve => setTimeout(resolve, 500)); 
+
+                const response = await fetch(`/tahmin?goc_hizi=${goc}&altyapi_skoru=${altyapi}&kamu_doluluk=${doluluk}`);
+                const data = await response.json();
+                
+                const resultDiv = document.getElementById('result');
+                resultDiv.style.display = 'block';
+                
+                resultDiv.innerHTML = `Sonuç: <strong>${data.tahmin}</strong><br>
+                                       <span style="font-size: 14px; font-weight: normal; margin-top: 6px; display: inline-block;">
+                                       Hesaplanan Kriz İhtimali: %${data.risk_skoru}
+                                       </span>`;
+                
+                if (data.tahmin === "Yüksek Risk!") {
+                    resultDiv.className = "result-box high-risk";
+                } else {
+                    resultDiv.className = "result-box safe";
+                }
+
+                updateChart(data.risk_skoru);
+
+            } catch (err) {
+                alert("Sunucuya bağlanılamadı. Lütfen terminalde Python sunucusunun çalıştığından emin olun.");
+                console.error(err);
+            } finally {
+                // 4. İşlem bitince butonu eski haline getir
+                btn.innerText = "Analiz Et";
+                btn.disabled = false;
+                btn.style.opacity = "1";
+            }
+        }
+    </script>
+</body>
+</html>

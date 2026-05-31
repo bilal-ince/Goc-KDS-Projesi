@@ -1,0 +1,24 @@
+# Model dosyasi (her calistirmada yeniden olusur)
+goc_risk_modeli.pkl
+
+# Python cache
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+
+# Sanal ortam
+venv/
+.venv/
+env/
+
+# macOS sistem dosyalari
+.DS_Store
+__MACOSX/
+
+# IDE
+.vscode/
+.idea/
+
+# Ortam degiskenleri
+.env
